@@ -1,0 +1,18 @@
+# Build artifacts (built automatically by GitHub Actions)
+dist/
+QuickAgent.sh
+*.exe
+*.apk
+*.o
+*.so
+
+# Third-party ImGui source (cloned automatically during CI/local build)
+android/imgui-app/third_party/imgui/
+
+# Local runtime & OS files
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+.vscode/
+.idea/

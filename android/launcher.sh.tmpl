@@ -1,0 +1,337 @@
+#!/system/bin/sh
+# QuickAgent v2.1 ARM64 Pure Shell + Native Dear ImGui Self-Extracting Launcher
+# Zero APK required — runs 100% natively via root shell + Dear ImGui + LAN daemon.
+
+set -e
+
+# ---- Constants ----
+RUNTIME_DIR="/data/local/tmp"
+APP_BIN="$RUNTIME_DIR/quickagent"
+APP_PID="$RUNTIME_DIR/quickagent.pid"
+APP_LOG="$RUNTIME_DIR/quickagent.log"
+
+LINK_BIN="$RUNTIME_DIR/quickagent-link"
+CURL_BRIDGE="$RUNTIME_DIR/quickagent-curl"
+LINK_PID="$RUNTIME_DIR/quickagent-link.pid"
+LINK_LOG="$RUNTIME_DIR/quickagent-link.log"
+
+CONFIG_DIR="/sdcard/QuickAgent"
+
+EXPECTED_APP_SHA="__SHA256_QUICKAGENT__"
+EXPECTED_LINK_SHA="__SHA256_LINK__"
+
+# ---- Helpers ----
+die() {
+  echo "[QuickAgent] 错误：$*" >&2
+  exit 1
+}
+
+info() {
+  echo "[QuickAgent] $*"
+}
+
+require_root() {
+  if [ "$(id -u)" != "0" ]; then
+    die '请以 root 执行：su -c "sh /sdcard/QuickAgent.sh"'
+  fi
+}
+
+require_arm64() {
+  ABI="$(getprop ro.product.cpu.abi 2>/dev/null || true)"
+  if [ "$ABI" != "arm64-v8a" ]; then
+    die "需要 ARM64 Android（当前 ABI：${ABI:-未知}）"
+  fi
+}
+
+file_sha256() {
+  sha256sum "$1" 2>/dev/null | awk '{print $1}'
+}
+
+proc_running() {
+  PIDFILE="$1"
+  TARGET_BIN="$2"
+  [ -f "$PIDFILE" ] || return 1
+  PID="$(cat "$PIDFILE" 2>/dev/null || true)"
+  case "$PID" in
+    ''|*[!0-9]*) return 1 ;;
+  esac
+  kill -0 "$PID" 2>/dev/null || return 1
+  EXE="$(readlink "/proc/$PID/exe" 2>/dev/null || true)"
+  if [ -n "$EXE" ]; then
+    case "$EXE" in
+      "$TARGET_BIN"|"$TARGET_BIN (deleted)") return 0 ;;
+      *) return 1 ;;
+    esac
+  fi
+  # Fallback when /proc/<pid>/exe readlink is restricted
+  [ -r "/proc/$PID/cmdline" ] || return 1
+  CMDLINE="$(tr '\0' ' ' < "/proc/$PID/cmdline" 2>/dev/null || true)"
+  case "$CMDLINE" in
+    *"$TARGET_BIN"*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+read_pid() {
+  cat "$1" 2>/dev/null || true
+}
+
+# ---- Payload Extraction & Verification (Zero APK) ----
+ensure_installed() {
+  FORCE_REINSTALL="${1:-0}"
+  NEED_EXTRACT=0
+
+  if [ "$FORCE_REINSTALL" = "1" ]; then
+    NEED_EXTRACT=1
+  elif [ ! -x "$APP_BIN" ] || [ "$(file_sha256 "$APP_BIN")" != "$EXPECTED_APP_SHA" ]; then
+    NEED_EXTRACT=1
+  elif [ ! -x "$LINK_BIN" ] || [ "$(file_sha256 "$LINK_BIN")" != "$EXPECTED_LINK_SHA" ]; then
+    NEED_EXTRACT=1
+  elif [ ! -x "$CURL_BRIDGE" ]; then
+    NEED_EXTRACT=1
+  fi
+
+  if [ "$NEED_EXTRACT" = "0" ]; then
+    return 0
+  fi
+
+  require_arm64
+  umask 077
+
+  TMP_TAR="$(mktemp "$RUNTIME_DIR/quickagent-payload.XXXXXX")"
+  EXTRACT_DIR="$(mktemp -d "$RUNTIME_DIR/quickagent-stage.XXXXXX")"
+  trap 'rm -rf "$TMP_TAR" "$EXTRACT_DIR"' EXIT
+
+  LINE="$(awk '/^__PAYLOAD__$/ { print NR + 1; exit }' "$0")"
+  [ -n "$LINE" ] || die "脚本载荷标记缺失"
+
+  tail -n +"$LINE" "$0" | base64 -d > "$TMP_TAR"
+  tar -xzf "$TMP_TAR" -C "$EXTRACT_DIR"
+
+  [ "$(file_sha256 "$EXTRACT_DIR/quickagent")" = "$EXPECTED_APP_SHA" ] || die "ImGui 核心程序校验失败"
+  [ "$(file_sha256 "$EXTRACT_DIR/quickagent-link")" = "$EXPECTED_LINK_SHA" ] || die "局域网协同组件校验失败"
+
+  TMP_APP="$RUNTIME_DIR/quickagent.new.$$"
+  TMP_LINK="$RUNTIME_DIR/quickagent-link.new.$$"
+  cp "$EXTRACT_DIR/quickagent" "$TMP_APP"
+  cp "$EXTRACT_DIR/quickagent-link" "$TMP_LINK"
+  chmod 700 "$TMP_APP" "$TMP_LINK"
+  mv -f "$TMP_APP" "$APP_BIN"
+  mv -f "$TMP_LINK" "$LINK_BIN"
+
+  rm -f "$CURL_BRIDGE"
+  if ! ln -s "$LINK_BIN" "$CURL_BRIDGE" 2>/dev/null; then
+    cp "$LINK_BIN" "$CURL_BRIDGE"
+    chmod 700 "$CURL_BRIDGE"
+  fi
+
+  rm -rf "$TMP_TAR" "$EXTRACT_DIR"
+  trap - EXIT
+}
+
+# ---- Process Management ----
+start_link_daemon() {
+  if proc_running "$LINK_PID" "$LINK_BIN"; then
+    return 0
+  fi
+  nohup "$LINK_BIN" daemon > "$LINK_LOG" 2>&1 < /dev/null &
+  echo $! > "$LINK_PID"
+  sleep 1
+  if ! proc_running "$LINK_PID" "$LINK_BIN"; then
+    info "警告：局域网协同守护进程未能启动，日志如下："
+    tail -n 20 "$LINK_LOG" 2>/dev/null || true
+  fi
+}
+
+stop_link_daemon() {
+  if proc_running "$LINK_PID" "$LINK_BIN"; then
+    LPID="$(read_pid "$LINK_PID")"
+    kill "$LPID" 2>/dev/null || true
+    COUNT=0
+    while proc_running "$LINK_PID" "$LINK_BIN" && [ "$COUNT" -lt 8 ]; do
+      sleep 1
+      COUNT=$((COUNT + 1))
+    done
+    if proc_running "$LINK_PID" "$LINK_BIN"; then
+      kill -9 "$LPID" 2>/dev/null || true
+    fi
+    rm -f "$LINK_PID"
+  fi
+}
+
+start_imgui() {
+  if proc_running "$APP_PID" "$APP_BIN"; then
+    info "ImGui 悬浮窗已在运行（PID=$(read_pid "$APP_PID")），音量上键切换显示"
+    return 0
+  fi
+  nohup "$APP_BIN" > "$APP_LOG" 2>&1 < /dev/null &
+  echo $! > "$APP_PID"
+  sleep 2
+  if ! proc_running "$APP_PID" "$APP_BIN"; then
+    echo "ImGui 悬浮窗启动失败：" >&2
+    if [ -s "$APP_LOG" ]; then
+      cat "$APP_LOG" >&2
+    else
+      echo "(日志为空，进程可能异常退出；请检查 /data/local/tmp/quickagent.log)" >&2
+    fi
+    exit 1
+  fi
+}
+
+stop_imgui() {
+  if proc_running "$APP_PID" "$APP_BIN"; then
+    APID="$(read_pid "$APP_PID")"
+    kill "$APID" 2>/dev/null || true
+    COUNT=0
+    while proc_running "$APP_PID" "$APP_BIN" && [ "$COUNT" -lt 10 ]; do
+      sleep 1
+      COUNT=$((COUNT + 1))
+    done
+    if proc_running "$APP_PID" "$APP_BIN"; then
+      kill -9 "$APID" 2>/dev/null || true
+    fi
+    rm -f "$APP_PID"
+    info "ImGui 悬浮窗已停止"
+  else
+    info "ImGui 悬浮窗未运行"
+  fi
+}
+
+# ---- Commands ----
+cmd_start() {
+  require_root
+  ensure_installed 0
+  mkdir -p "$CONFIG_DIR"
+
+  "$LINK_BIN" sync-config "$CURL_BRIDGE" >/dev/null 2>&1 || true
+
+  start_link_daemon
+  start_imgui
+
+  info "QuickAgent v2.1 启动成功（纯 sh + 原生 ImGui，无需安装 APK）！"
+  info "• 在 ImGui 窗口点击「进入局域网托管模式」请求配对，电脑端同意后自动缩小成边缘悬浮球"
+  info "• 音量上键切换展开/悬浮球，音量下键缩小/隐藏；支持电脑端实时投屏、触控与 ImGui 屏幕画笔"
+  "$LINK_BIN" status 2>/dev/null || true
+}
+
+cmd_stop() {
+  require_root
+  stop_imgui
+  stop_link_daemon
+  info "QuickAgent 全部服务已停止"
+}
+
+cmd_status() {
+  require_root
+  if proc_running "$APP_PID" "$APP_BIN"; then
+    echo "ImGui 悬浮窗：运行中 (PID=$(read_pid "$APP_PID"))"
+  else
+    echo "ImGui 悬浮窗：未运行"
+  fi
+  if proc_running "$LINK_PID" "$LINK_BIN"; then
+    echo "局域网协同：运行中 (PID=$(read_pid "$LINK_PID"))"
+  else
+    echo "局域网协同：未运行"
+  fi
+  if [ -x "$LINK_BIN" ]; then
+    "$LINK_BIN" status
+  fi
+}
+
+cmd_logs() {
+  require_root
+  echo "=== quickagent (ImGui) log ==="
+  tail -n 30 "$APP_LOG" 2>/dev/null || echo "(无日志)"
+  echo "=== quickagent-link log ==="
+  tail -n 30 "$LINK_LOG" 2>/dev/null || echo "(无日志)"
+}
+
+print_help() {
+  cat <<'EOF'
+QuickAgent v2.1 用法：sh QuickAgent.sh <命令> [参数]
+（纯 Shell + 原生 ARM64 Dear ImGui，无需安装任何 APK）
+
+核心命令：
+  start                         释放并启动原生 ImGui 悬浮窗 + 局域网托管/配对服务（默认）
+  stop                          停止 ImGui 悬浮窗与局域网服务
+  restart                       重启全部服务
+  status                        查看 ImGui、守护进程与电脑端配对状态
+
+电脑端协同命令：
+  pair [电脑IP:端口] [配对码]   局域网自动发现配对，或指定 IP/配对码手动配对
+  capture [solve|fast|deep|translate|upload]
+                                立即截取当前全屏并上传到电脑端分析/快速解题
+  upload <图片路径> [模式]      上传手机本地图片到电脑端分析
+  mode <模式模型>               切换默认电脑端分析模式
+  doctor                        检查 root、网络与局域网电脑端连通性
+  logs                          查看运行日志
+  reinstall                     强制重新释放并校验全部原生二进制
+EOF
+}
+
+if [ $# -gt 0 ]; then
+  CMD="$1"
+  shift
+else
+  CMD="start"
+fi
+
+case "$CMD" in
+  start)
+    cmd_start
+    ;;
+  stop)
+    cmd_stop
+    ;;
+  restart)
+    cmd_stop
+    cmd_start
+    ;;
+  status)
+    cmd_status
+    ;;
+  pair)
+    require_root
+    ensure_installed 0
+    "$LINK_BIN" pair "$@"
+    ;;
+  capture)
+    require_root
+    ensure_installed 0
+    "$LINK_BIN" capture "$@"
+    ;;
+  upload)
+    require_root
+    ensure_installed 0
+    "$LINK_BIN" upload "$@"
+    ;;
+  mode)
+    require_root
+    ensure_installed 0
+    "$LINK_BIN" mode "$@"
+    ;;
+  doctor)
+    require_root
+    ensure_installed 0
+    "$LINK_BIN" doctor
+    ;;
+  logs)
+    cmd_logs
+    ;;
+  reinstall)
+    require_root
+    cmd_stop
+    ensure_installed 1
+    cmd_start
+    ;;
+  help|-h|--help)
+    print_help
+    ;;
+  *)
+    print_help
+    exit 1
+    ;;
+esac
+
+exit 0
+__PAYLOAD__

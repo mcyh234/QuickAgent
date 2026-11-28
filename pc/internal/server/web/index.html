@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark" data-accent="blue" data-frame="sleek" data-motion="full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuickAgent 电脑端工作台</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Single Unified Google Material 3 Top App Bar (52px) -->
+    <header class="topbar" id="topBar">
+      <div class="topbar-left">
+        <div class="brand-mark" title="QuickAgent">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="3" width="8" height="8" rx="2.5" fill="currentColor" opacity="0.95"/>
+            <rect x="13" y="3" width="8" height="8" rx="4" fill="currentColor" opacity="0.65"/>
+            <rect x="3" y="13" width="8" height="8" rx="4" fill="currentColor" opacity="0.65"/>
+            <rect x="13" y="13" width="8" height="8" rx="2.5" fill="currentColor" opacity="0.95"/>
+          </svg>
+        </div>
+
+        <!-- M3 Segmented View Switcher (Zero dots!) -->
+        <nav class="seg-nav" id="viewTabs" role="tablist">
+          <div class="seg-indicator" id="viewTabIndicator"></div>
+          <button class="seg-btn active" data-view="hosting" id="tabHosting" role="tab" aria-selected="true">
+            <svg class="ico" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><line x1="10.5" y1="18.2" x2="13.5" y2="18.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <span>手机托管</span>
+          </button>
+          <button class="seg-btn" data-view="records" id="tabRecords" role="tab" aria-selected="false">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 9.5h8M8 13.5h5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <span>记录管理</span>
+            <span class="seg-badge" id="tabRecordsCount">0</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Center: The ONE AND ONLY Status Dot in the entire UI -->
+      <div class="topbar-center">
+        <button class="status-pill" id="btnOpenPair" title="设备连接与局域网配对">
+          <span class="status-dot" id="unifiedStatusDot"></span>
+          <span class="status-primary" id="unifiedStatusTitle">未连接设备</span>
+          <span class="status-meta hidden" id="unifiedStatusMeta"></span>
+        </button>
+      </div>
+
+      <!-- Right: Clean Contextual Controls -->
+      <div class="topbar-right">
+        <!-- Stream & Resolution Popover Trigger -->
+        <button class="tonal-chip" id="btnStreamPopover" title="画质、帧率与显示模式">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="9" cy="6.5" r="2" fill="var(--md-surface-container)" stroke="currentColor" stroke-width="1.8"/><circle cx="15" cy="12" r="2" fill="var(--md-surface-container)" stroke="currentColor" stroke-width="1.8"/><circle cx="11" cy="17.5" r="2" fill="var(--md-surface-container)" stroke="currentColor" stroke-width="1.8"/></svg>
+          <span id="streamChipLabel">原画 100%</span>
+        </button>
+
+        <!-- Stop Hosting Button (shown ONLY while hosting is active; no duplicate start button!) -->
+        <button class="btn-pill btn-danger-tonal hidden" id="btnStopHostingPC" title="结束当前手机托管">
+          <svg class="ico" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></svg>
+          <span>结束托管</span>
+        </button>
+
+        <!-- Compact Model Selector -->
+        <div class="model-select-wrap" title="当前视觉模型">
+          <select id="hostingModelSelect" class="m3-select-pill"></select>
+        </div>
+
+        <div class="topbar-divider"></div>
+
+        <!-- Pin Window (Always on Top) -->
+        <button class="icon-btn hidden" id="btnPinWindow" title="窗口置顶">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M15 4.5 19.5 9l-2 2-1.5-.5-3.2 3.2.7 3.3-1.5 1.5-3.1-3.1-4.4 4.4-1-1 4.4-4.4L4.8 11.3l1.5-1.5 3.3.7 3.2-3.2-.5-1.5 2.7-1.3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+        </button>
+
+        <!-- Theme & Appearance Studio Trigger -->
+        <button class="icon-btn" id="btnThemeStudio" title="外观与主题设置">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1.2a2.3 2.3 0 0 0 1.6-3.9 2.2 2.2 0 0 1 1.6-3.7H18a3 3 0 0 0 3-3A7.4 7.4 0 0 0 12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="8" cy="10.5" r="1.2" fill="currentColor"/><circle cx="11.5" cy="7.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="9" r="1.2" fill="currentColor"/></svg>
+        </button>
+
+        <!-- Provider & Bidirectional Sync Settings -->
+        <button class="icon-btn" id="btnOpenSettings" title="模型接口与双向同步">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Zen Mode Exit Pill (only visible in沉浸全屏) -->
+    <button class="zen-exit-pill hidden" id="btnExitZen" title="退出沉浸模式 (Esc)">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>退出沉浸</span>
+    </button>
+
+    <!-- Popover: Stream Quality & Display Fit Controls -->
+    <div class="m3-popover hidden" id="streamPopover">
+      <div class="pop-header">
+        <span class="pop-title">画面与投屏设置</span>
+        <span class="pop-sub mono" id="popStreamMetrics">未投屏</span>
+      </div>
+
+      <div class="pop-section">
+        <div class="pop-label">显示模式</div>
+        <div class="m3-seg-group" id="displayModeGroup">
+          <button class="m3-seg-item active" data-display-mode="fit">完整适配</button>
+          <button class="m3-seg-item" data-display-mode="native">原画 1:1</button>
+          <button class="m3-seg-item" data-display-mode="zen">沉浸全屏</button>
+        </div>
+      </div>
+
+      <div class="pop-section hidden" id="nativeZoomSection">
+        <div class="slider-head">
+          <span>原画缩放</span>
+          <strong class="mono" id="valNativeZoom">100%</strong>
+        </div>
+        <input type="range" class="m3-slider" id="rngNativeZoom" min="50" max="200" step="10" value="100" />
+      </div>
+
+      <div class="pop-section">
+        <div class="pop-label">画质预设</div>
+        <div class="preset-pills" id="streamPresets">
+          <button class="m3-chip active" data-stream-preset="ultra">原画超清</button>
+          <button class="m3-chip" data-stream-preset="balanced">均衡清晰</button>
+          <button class="m3-chip" data-stream-preset="smooth">高帧流畅</button>
+        </div>
+      </div>
+
+      <div class="pop-sliders">
+        <label class="m3-slider-row">
+          <div class="slider-head">
+            <span>传输分辨率</span>
+            <strong class="mono" id="valScale">100%</strong>
+          </div>
+          <input type="range" class="m3-slider" id="rngScale" min="40" max="100" step="5" value="100" />
+        </label>
+        <label class="m3-slider-row">
+          <div class="slider-head">
+            <span>图像画质</span>
+            <strong class="mono" id="valQuality">88%</strong>
+          </div>
+          <input type="range" class="m3-slider" id="rngQuality" min="30" max="95" step="5" value="88" />
+        </label>
+        <label class="m3-slider-row">
+          <div class="slider-head">
+            <span>目标帧率</span>
+            <strong class="mono" id="valFps">15 FPS</strong>
+          </div>
+          <input type="range" class="m3-slider" id="rngFps" min="1" max="30" step="1" value="15" />
+        </label>
+      </div>
+    </div>
+
+    <!-- Popover: Google Material You Theme & Appearance Studio -->
+    <div class="m3-popover hidden" id="themePopover">
+      <div class="pop-header">
+        <span class="pop-title">外观与主题</span>
+        <span class="pop-sub">Material You</span>
+      </div>
+
+      <div class="pop-section">
+        <div class="pop-label">颜色模式</div>
+        <div class="m3-seg-group" id="themeModeGroup">
+          <button class="m3-seg-item" data-theme-mode="light">浅色</button>
+          <button class="m3-seg-item active" data-theme-mode="dark">深色</button>
+          <button class="m3-seg-item" data-theme-mode="system">跟随系统</button>
+        </div>
+      </div>
+
+      <div class="pop-section">
+        <div class="pop-label">主题配色</div>
+        <div class="accent-grid" id="accentSwatchGrid">
+          <button class="accent-swatch active" data-accent-pick="blue" title="Google 蓝">
+            <span class="swatch-ring" style="--sw:#4285F4;--sw2:#A8C7FA"></span>
+            <span class="swatch-name">谷歌蓝</span>
+          </button>
+          <button class="accent-swatch" data-accent-pick="teal" title="翡翠绿">
+            <span class="swatch-ring" style="--sw:#0F9D58;--sw2:#81C995"></span>
+            <span class="swatch-name">翡翠绿</span>
+          </button>
+          <button class="accent-swatch" data-accent-pick="violet" title="星云紫">
+            <span class="swatch-ring" style="--sw:#7C4DFF;--sw2:#D0BCFF"></span>
+            <span class="swatch-name">星云紫</span>
+          </button>
+          <button class="accent-swatch" data-accent-pick="amber" title="日落橙">
+            <span class="swatch-ring" style="--sw:#E37400;--sw2:#FFB784"></span>
+            <span class="swatch-name">日落橙</span>
+          </button>
+          <button class="accent-swatch" data-accent-pick="rose" title="玫瑰红">
+            <span class="swatch-ring" style="--sw:#D93025;--sw2:#F2B8B5"></span>
+            <span class="swatch-name">玫瑰红</span>
+          </button>
+          <button class="accent-swatch" data-accent-pick="mono" title="极简石墨">
+            <span class="swatch-ring" style="--sw:#5F6368;--sw2:#C4C7C5"></span>
+            <span class="swatch-name">石墨灰</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="pop-section">
+        <div class="pop-label">手机边框风格</div>
+        <div class="m3-seg-group" id="frameStyleGroup">
+          <button class="m3-seg-item active" data-frame-style="sleek">Pixel 窄边</button>
+          <button class="m3-seg-item" data-frame-style="minimal">极简细线</button>
+          <button class="m3-seg-item" data-frame-style="borderless">无边框</button>
+        </div>
+      </div>
+
+      <div class="pop-section pop-toggle-row">
+        <div>
+          <div class="pop-toggle-title">丝滑动效与示范动画</div>
+          <div class="muted">关闭可切换为简约低动效模式</div>
+        </div>
+        <label class="m3-switch">
+          <input type="checkbox" id="chkMotionSmooth" checked />
+          <span class="m3-switch-track"></span>
+        </label>
+      </div>
+    </div>
+
+    <!-- ===================== VIEW 1: FULL-RESOLUTION PHONE HOSTING STUDIO ===================== -->
+    <section class="hosting-view" id="hostingView">
+      <div class="hosting-stage" id="hostingStage">
+        <!-- Full-Height Adaptive Phone Canvas Zone -->
+        <div class="phone-zone" id="phoneZone">
+          <div class="phone-assembly" id="phoneAssembly">
+            <!-- Precision Adaptive Phone Screen Frame (tightly hugs actual phone aspect ratio!) -->
+            <div class="phone-screen-box" id="phoneScreenBox">
+              <!-- Idle Showcase with Live Interactive Google-style Demo Animations -->
+              <div class="hosting-empty" id="hostingEmpty">
+                <div class="demo-header">
+                  <div class="demo-orbit">
+                    <span class="orbit-ring r1"></span>
+                    <span class="orbit-ring r2"></span>
+                    <svg class="orbit-ico" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><line x1="10.5" y1="18.2" x2="13.5" y2="18.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                  </div>
+                  <h2 class="demo-title">局域网超清手机托管</h2>
+                  <p class="demo-desc" id="idleSubtitle">全分辨率直投电脑桌面，丝滑操控与跨屏协作</p>
+                </div>
+
+                <!-- Live Interactive 4-Scene Micro-Animation Stage -->
+                <div class="demo-stage" id="demoStage" data-scene="0">
+                  <!-- Scene 0: Direct Touch & Gesture -->
+                  <div class="demo-scene active" data-demo-scene="0">
+                    <div class="mock-phone-ui">
+                      <div class="mock-bar"></div>
+                      <div class="mock-card c1">
+                        <div class="mock-line w70"></div>
+                        <div class="mock-line w45"></div>
+                      </div>
+                      <div class="mock-card c2">
+                        <div class="mock-pill-btn">点击交互</div>
+                      </div>
+                      <div class="mock-card c3">
+                        <div class="mock-line w80"></div>
+                      </div>
+                      <div class="anim-cursor">
+                        <span class="anim-ripple"></span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Scene 1: Smart Region Solve -->
+                  <div class="demo-scene" data-demo-scene="1">
+                    <div class="mock-phone-ui">
+                      <div class="mock-math-q">
+                        <div class="mock-q-tag">例题</div>
+                        <div class="mock-formula">∫₀¹ x² dx = ?</div>
+                      </div>
+                      <div class="anim-lasso">
+                        <span class="anim-lasso-tag">框选解题</span>
+                      </div>
+                      <div class="anim-answer-card">
+                        <span class="ans-k">核心答案</span>
+                        <span class="ans-v">1 / 3</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Scene 2: Cross-Screen Live Brush -->
+                  <div class="demo-scene" data-demo-scene="2">
+                    <div class="mock-phone-ui">
+                      <div class="mock-geo">
+                        <svg viewBox="0 0 180 110" class="demo-brush-svg">
+                          <polygon points="32,88 90,22 148,88" fill="none" stroke="currentColor" opacity="0.22" stroke-width="2"/>
+                          <path class="anim-ink-path" d="M 38 78 Q 74 28 110 56 T 154 34" fill="none" stroke="var(--md-primary)" stroke-width="4" stroke-linecap="round"/>
+                          <circle class="anim-stylus" cx="154" cy="34" r="5" fill="var(--md-primary)"/>
+                        </svg>
+                      </div>
+                      <div class="mock-brush-hint">实时同步至手机屏幕</div>
+                    </div>
+                  </div>
+
+                  <!-- Scene 3: Instant Clip & OCR -->
+                  <div class="demo-scene" data-demo-scene="3">
+                    <div class="mock-phone-ui">
+                      <div class="mock-ocr-block">
+                        <div class="mock-line w85"></div>
+                        <div class="mock-line w65"></div>
+                        <div class="mock-line w75"></div>
+                        <div class="anim-scan-beam"></div>
+                      </div>
+                      <div class="anim-clip-toast">
+                        <svg width="14" height="14" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <span>已写入电脑剪贴板</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Interactive Scene Selector Pills with Animated Progress -->
+                <div class="demo-tabs" id="demoTabs">
+                  <button class="demo-tab active" data-pick-scene="0"><span>直控触屏</span><i></i></button>
+                  <button class="demo-tab" data-pick-scene="1"><span>框选解题</span><i></i></button>
+                  <button class="demo-tab" data-pick-scene="2"><span>跨屏画笔</span><i></i></button>
+                  <button class="demo-tab" data-pick-scene="3"><span>快截识字</span><i></i></button>
+                </div>
+
+                <!-- Single Primary CTA (Zero duplicate buttons!) -->
+                <div class="demo-cta-wrap">
+                  <button class="btn-filled-lg" id="btnEmptyStartHosting">
+                    <svg class="ico" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor"/></svg>
+                    <span id="btnEmptyStartLabel">发起手机托管</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Live High-Resolution Screen Stream -->
+              <img id="hostingImg" class="hosting-stream hidden" alt="手机实时画面" draggable="false" />
+
+              <!-- Transparent Pixel-Aligned Brush & Interaction Canvas -->
+              <canvas id="brushCanvas" class="hosting-overlay-canvas hidden"></canvas>
+
+              <!-- Crisp Material Selection Lasso -->
+              <div id="hostSelectionBox" class="host-selection hidden">
+                <span id="hostSelectionLabel" class="host-selection-label"></span>
+              </div>
+
+              <!-- Quick Screenshot Shutter Flash -->
+              <div id="screenFlash" class="screen-flash hidden"></div>
+            </div>
+
+            <!-- Floating Material 3 Navigation & Tool Rail (beside phone — ZERO vertical height stolen!) -->
+            <div class="floating-rail-group">
+              <div class="tool-rail" id="edgeDock">
+                <div class="rail-indicator" id="railIndicator"></div>
+                <button class="rail-btn active" data-host-tool="touch" title="触控操作手机（点击 / 滑动）">
+                  <svg class="ico" viewBox="0 0 24 24"><path d="M12 3a3.5 3.5 0 0 1 3.5 3.5v4.2l3.1 1.4a2.2 2.2 0 0 1 1.2 2.6l-.9 3.6A3.5 3.5 0 0 1 15.5 21H10a4 4 0 0 1-3.3-1.8l-2.4-3.6a1.7 1.7 0 0 1 2.4-2.3L8.5 14V6.5A3.5 3.5 0 0 1 12 3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+                  <span>触控</span>
+                </button>
+                <button class="rail-btn" data-host-tool="screenshot" title="快速截图：框选画面并直接复制图片到剪贴板">
+                  <svg class="ico" viewBox="0 0 24 24"><path d="M6 3v12a3 3 0 0 0 3 3h12M18 21v-3M18 14V9a3 3 0 0 0-3-3H9M3 6h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                  <span>快截</span>
+                </button>
+                <button class="rail-btn" data-host-tool="ocr" title="文字识字：框选区域提取文字到剪贴板">
+                  <svg class="ico" viewBox="0 0 24 24"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 9h8M12 9v7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                  <span>识字</span>
+                </button>
+                <button class="rail-btn" data-host-tool="solve" title="快速解题：框选题目流式解答并支持追问">
+                  <svg class="ico" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H12L11 22l8.5-11.5H12L13 2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                  <span>解题</span>
+                </button>
+                <button class="rail-btn" data-host-tool="translate" title="快速翻译：框选文本右侧流式翻译">
+                  <svg class="ico" viewBox="0 0 24 24"><path d="M4 6h9M8.5 4v2m0 0c0 4-2.5 7-4.5 8.5M6 9.5c1.2 1.8 3 3.5 5 4.5M13.5 20l3.5-9 3.5 9M14.7 17h4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span>翻译</span>
+                </button>
+                <button class="rail-btn" data-host-tool="brush" title="跨屏画笔：在手机屏幕上实时标注与擦除">
+                  <svg class="ico" viewBox="0 0 24 24"><path d="M16.5 3.5a2.8 2.8 0 0 1 4 4L9 19l-5 1.5L5.5 15.5 16.5 3.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                  <span>画笔</span>
+                </button>
+              </div>
+
+              <!-- Compact Android Hardware Keys Rail (frees 40px of phone screen height!) -->
+              <div class="hw-keys-rail" id="phoneNavbar">
+                <button class="hw-btn" data-phone-key="back" title="返回">
+                  <svg class="ico-sm" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button class="hw-btn" data-phone-key="home" title="主页">
+                  <svg class="ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+                </button>
+                <button class="hw-btn" data-phone-key="recents" title="多任务">
+                  <svg class="ico-sm" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+                </button>
+                <div class="hw-sep"></div>
+                <button class="hw-btn" data-phone-key="vol_up" title="音量加">
+                  <svg class="ico-sm" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5ZM16 9v6M13 12h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button class="hw-btn" data-phone-key="vol_down" title="音量减">
+                  <svg class="ico-sm" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5ZM15 12h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button class="hw-btn" id="btnSendPhoneText" title="发送文本到手机">
+                  <svg class="ico-sm" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 9.5h.01M10.5 9.5h.01M14 9.5h.01M17.5 9.5h.01M8 14.5h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                </button>
+              </div>
+
+              <!-- Brush Floating Card (slides out smoothly when Brush is active) -->
+              <div class="brush-panel hidden" id="brushPanel">
+                <div class="brush-head">
+                  <span>屏幕画笔</span>
+                  <span class="mono muted" id="brushWidthVal">8px</span>
+                </div>
+                <div class="brush-colors" id="brushColors">
+                  <button class="cswatch active" data-color="#EA4335" style="--c:#EA4335" title="红"></button>
+                  <button class="cswatch" data-color="#FBBC04" style="--c:#FBBC04" title="黄"></button>
+                  <button class="cswatch" data-color="#4285F4" style="--c:#4285F4" title="蓝"></button>
+                  <button class="cswatch" data-color="#34A853" style="--c:#34A853" title="绿"></button>
+                  <button class="cswatch" data-color="#A142F4" style="--c:#A142F4" title="紫"></button>
+                  <button class="cswatch" data-color="#FFFFFF" style="--c:#FFFFFF" title="白"></button>
+                  <button class="cswatch" data-color="#202124" style="--c:#202124" title="黑"></button>
+                  <label class="cswatch-custom" title="自定义颜色">
+                    <input type="color" id="brushCustomColor" value="#EA4335" />
+                  </label>
+                </div>
+                <input type="range" class="m3-slider" id="brushWidthRange" min="2" max="28" value="8" />
+                <div class="brush-actions">
+                  <button class="btn-tonal btn-xs" id="btnBrushEraser">橡皮擦</button>
+                  <button class="btn-tonal btn-xs" id="btnBrushUndo">撤销</button>
+                  <button class="btn-danger-tonal btn-xs" id="btnBrushClear">清空</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Expandable Material 3 Side Sheet (Solve / Translate / OCR) -->
+        <aside class="host-drawer hidden" id="hostDrawer">
+          <div class="drawer-header">
+            <div class="drawer-title" id="drawerTitle">快速解题</div>
+            <div class="drawer-head-btns">
+              <button class="btn-text btn-xs hidden" id="btnDrawerOpenRecord">在记录中打开</button>
+              <button class="icon-btn icon-btn-sm" id="btnCloseDrawer" title="收起侧栏">
+                <svg class="ico-sm" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Translate Pane -->
+          <div class="drawer-pane hidden" id="drawerTranslatePane">
+            <div class="drawer-preview-row">
+              <img id="trPreviewImg" class="drawer-thumb" alt="" />
+              <div class="drawer-lang-bar">
+                <div class="lang-chips" id="trLangChips">
+                  <button class="m3-chip active" data-lang="auto">自动</button>
+                  <button class="m3-chip" data-lang="zh">中文</button>
+                  <button class="m3-chip" data-lang="en">English</button>
+                  <button class="m3-chip" data-lang="ja">日本語</button>
+                </div>
+                <div class="drawer-copy-row">
+                  <button class="btn-tonal btn-xs" id="btnCopyTrans">复制译文</button>
+                  <span class="muted mono" id="trMetaText"></span>
+                </div>
+              </div>
+            </div>
+            <div class="drawer-scroll">
+              <article class="markdown-body" id="trResultBody"></article>
+            </div>
+          </div>
+
+          <!-- OCR Pane -->
+          <div class="drawer-pane hidden" id="drawerOcrPane">
+            <div class="drawer-preview-row">
+              <img id="ocrPreviewImg" class="drawer-thumb" alt="" />
+              <div class="drawer-lang-bar">
+                <div class="badge badge-done" id="ocrStatusPill">已写入剪贴板</div>
+                <div class="drawer-copy-row">
+                  <button class="btn-tonal btn-xs" id="btnCopyOcrAgain">复制文字</button>
+                  <span class="muted mono" id="ocrMetaText"></span>
+                </div>
+              </div>
+            </div>
+            <div class="drawer-scroll">
+              <textarea id="ocrResultTextarea" class="m3-textarea ocr-textarea" rows="12" placeholder="识别中的文字将显示在这里…"></textarea>
+            </div>
+          </div>
+
+          <!-- Solve Pane -->
+          <div class="drawer-pane hidden" id="drawerSolvePane">
+            <div class="drawer-preview-row">
+              <img id="hsPreviewImg" class="drawer-thumb" alt="" />
+              <div class="drawer-lang-bar">
+                <div class="drawer-copy-row">
+                  <button class="btn-filled btn-xs" data-hs-mode="solve">重解</button>
+                  <button class="btn-tonal btn-xs" data-hs-mode="fast_solve">极速</button>
+                  <button class="btn-tonal btn-xs" data-hs-mode="deep_solve">精讲</button>
+                  <button class="btn-danger-tonal btn-xs hidden" id="btnHsStop">停止</button>
+                </div>
+                <div class="drawer-copy-row">
+                  <button class="btn-text btn-xs" id="btnHsCopyAns">复制答案</button>
+                  <button class="btn-text btn-xs" id="btnHsCopyAll">复制全文</button>
+                </div>
+              </div>
+            </div>
+            <div class="drawer-scroll" id="hsScrollBody">
+              <div class="status-banner hidden" id="hsStatusBanner"></div>
+              <div class="hero-answer hidden" id="hsHeroAnswer">
+                <div class="hero-answer-label">核心答案</div>
+                <div class="hero-answer-value" id="hsHeroAnswerVal"></div>
+              </div>
+              <details class="reasoning-box hidden" id="hsReasoningBox">
+                <summary>思考过程 <span class="muted" id="hsReasoningHint"></span></summary>
+                <div class="reasoning-content" id="hsReasoningContent"></div>
+              </details>
+              <article class="markdown-body" id="hsAnswerBody"></article>
+              <div class="followup-section">
+                <div class="followup-header">继续追问</div>
+                <div class="followup-list" id="hsFollowupList"></div>
+              </div>
+            </div>
+            <div class="followup-composer">
+              <textarea id="hsFollowupInput" class="m3-textarea" rows="1" placeholder="围绕该题继续追问（Enter 发送）…"></textarea>
+              <button class="btn-filled btn-sm" id="btnHsSendFollowup">发送</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===================== VIEW 2: RECORDS MANAGER WORKSPACE ===================== -->
+    <main class="workspace hidden" id="recordsView">
+      <aside class="sidebar">
+        <div class="sidebar-top-actions">
+          <label class="btn-filled btn-sm" title="上传本地图片或直接 Ctrl+V 粘贴">
+            <svg class="ico-sm" viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 17v2a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>上传图片</span>
+            <input type="file" id="fileUploadInput" accept="image/*" hidden />
+          </label>
+          <button class="btn-tonal btn-sm" id="btnExportAll" title="导出记录为 Markdown">
+            <svg class="ico-sm" viewBox="0 0 24 24"><path d="M12 4v12m0 0-4-4m4 4 4-4M4 17v2a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>导出</span>
+          </button>
+        </div>
+
+        <div class="sidebar-stats">
+          <div class="stat-box"><span class="stat-num" id="statTotal">0</span><span class="stat-label">全部</span></div>
+          <div class="stat-box"><span class="stat-num" id="statToday">0</span><span class="stat-label">今日</span></div>
+          <div class="stat-box"><span class="stat-num" id="statPending">0</span><span class="stat-label">待分析</span></div>
+          <div class="stat-box"><span class="stat-num" id="statFav">0</span><span class="stat-label">收藏</span></div>
+        </div>
+
+        <div class="search-row">
+          <input type="search" id="searchInput" class="m3-input" placeholder="搜索题目、答案、标签、笔记…" />
+        </div>
+
+        <div class="filter-row" id="filterPills">
+          <button class="m3-chip active" data-filter="all">全部</button>
+          <button class="m3-chip" data-filter="pending">待分析</button>
+          <button class="m3-chip" data-filter="done">已完成</button>
+          <button class="m3-chip" data-filter="favorite">收藏</button>
+          <button class="m3-chip chip-right" id="btnBatchToggle">批量</button>
+        </div>
+
+        <div class="tag-filter-row hidden" id="tagFilterRow"></div>
+
+        <div class="batch-bar hidden" id="batchBar">
+          <label class="batch-check"><input type="checkbox" id="batchSelectAll" /> 全选 (<span id="batchCount">0</span>)</label>
+          <div class="batch-btns">
+            <button class="btn-tonal btn-xs" id="btnBatchExport">导出</button>
+            <button class="btn-danger-tonal btn-xs" id="btnBatchDelete">删除</button>
+          </div>
+        </div>
+
+        <div class="record-list" id="recordList">
+          <div class="empty-list">暂无截图记录</div>
+        </div>
+      </aside>
+
+      <section class="detail-area" id="detailArea">
+        <div class="welcome-panel" id="welcomePanel">
+          <div class="welcome-card">
+            <div class="welcome-icon-ring">
+              <svg width="28" height="28" viewBox="0 0 24 24"><path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 9.5h8M8 13.5h5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </div>
+            <h2>记录管理与解题归档</h2>
+            <p class="muted">手机端托管框选或上传的题目会自动归档于此，也可以直接拖拽或 <code>Ctrl + V</code> 粘贴截图。</p>
+            <div class="welcome-actions">
+              <label class="btn-filled">
+                选择一张截图上传
+                <input type="file" id="welcomeUploadInput" accept="image/*" hidden />
+              </label>
+              <button class="btn-tonal" id="btnWelcomeSettings">接口与双向同步</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="record-workspace hidden" id="recordWorkspace">
+          <div class="pane pane-image">
+            <div class="pane-header">
+              <div class="pane-title">
+                <span>截图预览</span>
+                <span class="meta-badge" id="imgMetaBadge"></span>
+              </div>
+              <div class="img-tools">
+                <button class="btn-text btn-xs" id="btnZoomOut">－</button>
+                <button class="btn-text btn-xs" id="btnZoomReset">适应</button>
+                <button class="btn-text btn-xs" id="btnZoomIn">＋</button>
+                <button class="btn-tonal btn-xs" id="btnCropToggle">裁剪</button>
+                <button class="btn-text btn-xs" id="btnLightbox">全屏</button>
+              </div>
+            </div>
+
+            <div class="crop-toolbar hidden" id="cropToolbar">
+              <span>拖动框选目标区域</span>
+              <div class="crop-btns">
+                <button class="btn-filled btn-xs" id="btnCropSolveNew">新记录解题</button>
+                <button class="btn-tonal btn-xs" id="btnCropReplaceSolve">替换并解题</button>
+                <button class="btn-text btn-xs" id="btnCropCancel">取消</button>
+              </div>
+            </div>
+
+            <div class="image-stage" id="imageStage">
+              <div class="image-wrapper" id="imageWrapper">
+                <img id="previewImage" alt="截图预览" draggable="false" />
+                <div class="crop-selection hidden" id="cropSelection"></div>
+              </div>
+            </div>
+
+            <div class="meta-panel">
+              <div class="meta-title-row">
+                <input type="text" id="recTitleInput" class="m3-input input-title" placeholder="记录标题…" />
+                <button class="icon-btn icon-btn-sm" id="btnRecFav" title="收藏">☆</button>
+                <button class="icon-btn icon-btn-sm" id="btnRecExport" title="导出 Markdown">
+                  <svg class="ico-sm" viewBox="0 0 24 24"><path d="M12 4v12m0 0-4-4m4 4 4-4M4 19h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                </button>
+                <button class="icon-btn icon-btn-sm icon-btn-danger" id="btnRecDelete" title="删除">
+                  <svg class="ico-sm" viewBox="0 0 24 24"><path d="M5 7h14M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m-7 0 1 12a1.5 1.5 0 0 0 1.5 1.4h3A1.5 1.5 0 0 0 15 19l1-12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                </button>
+              </div>
+              <div class="tag-editor">
+                <div class="tag-chips" id="recTagChips"></div>
+                <div class="tag-add-row">
+                  <input type="text" id="tagInput" class="m3-input input-xs" placeholder="添加标签后回车…" />
+                  <div class="quick-tags">
+                    <button class="qtag" data-tag="数学">数学</button>
+                    <button class="qtag" data-tag="物理">物理</button>
+                    <button class="qtag" data-tag="英语">英语</button>
+                    <button class="qtag" data-tag="编程">编程</button>
+                    <button class="qtag" data-tag="错题本">错题本</button>
+                  </div>
+                </div>
+              </div>
+              <textarea id="recNoteInput" class="m3-textarea note-box" rows="2" placeholder="个人笔记 / 错因反思（自动保存）…"></textarea>
+            </div>
+          </div>
+
+          <div class="pane pane-solve">
+            <div class="solve-bar">
+              <div class="solve-modes">
+                <button class="btn-filled btn-sm" data-solve-mode="solve">快速解题</button>
+                <button class="btn-tonal btn-sm" data-solve-mode="fast_solve">极速答案</button>
+                <button class="btn-tonal btn-sm" data-solve-mode="deep_solve">深度解析</button>
+                <button class="btn-tonal btn-sm" data-solve-mode="translate">精准翻译</button>
+                <button class="btn-danger-tonal btn-sm hidden" id="btnStopSolve">停止</button>
+              </div>
+              <div class="solve-controls">
+                <select id="quickModelSelect" class="m3-select-pill" title="视觉模型"></select>
+                <button class="btn-text btn-xs" id="btnCopyAnswer">复制答案</button>
+                <button class="btn-text btn-xs" id="btnCopyMarkdown">复制全文</button>
+              </div>
+            </div>
+
+            <div class="custom-prompt-row">
+              <input type="text" id="customPromptInput" class="m3-input input-sm" placeholder="可选补充指令（如：只解第 2 小问），回车立即解题…" />
+              <button class="btn-tonal btn-sm" id="btnCustomSolve">发送</button>
+            </div>
+
+            <div class="solve-body" id="solveBody">
+              <div class="status-banner hidden" id="statusBanner"></div>
+              <div class="hero-answer hidden" id="heroAnswer">
+                <div class="hero-answer-label">核心答案</div>
+                <div class="hero-answer-value" id="heroAnswerValue"></div>
+              </div>
+              <details class="reasoning-box hidden" id="reasoningBox">
+                <summary>思考过程 <span class="muted" id="reasoningHint"></span></summary>
+                <div class="reasoning-content" id="reasoningContent"></div>
+              </details>
+              <article class="markdown-body" id="answerContent"></article>
+              <div class="metrics-bar hidden" id="metricsBar"></div>
+              <div class="followup-section">
+                <div class="followup-header">追问与拓展</div>
+                <div class="followup-list" id="followupList"></div>
+              </div>
+            </div>
+
+            <div class="followup-composer">
+              <textarea id="followupInput" class="m3-textarea" rows="1" placeholder="围绕此题继续追问（Enter 发送，Shift+Enter 换行）…"></textarea>
+              <button class="btn-filled btn-sm" id="btnSendFollowup">追问</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Drag & Drop Overlay -->
+    <div class="drop-overlay hidden" id="dropOverlay">
+      <div class="drop-box">松开鼠标上传截图到 QuickAgent</div>
+    </div>
+
+    <!-- Modal: Send Text to Phone (Native Material Dialog instead of ugly browser prompt!) -->
+    <div class="modal-backdrop hidden" id="sendTextModal">
+      <div class="modal modal-sm">
+        <div class="modal-header">
+          <h3>发送文本到手机</h3>
+          <button class="icon-btn icon-btn-sm" data-close-modal="sendTextModal">
+            <svg class="ico-sm" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <input type="text" id="phoneTextInput" class="m3-input" placeholder="输入英文 / 数字文本，回车发送…" />
+        </div>
+        <div class="modal-footer">
+          <button class="btn-text" data-close-modal="sendTextModal">取消</button>
+          <button class="btn-filled" id="btnConfirmSendText">发送</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Incoming Phone Hosting Approval -->
+    <div class="modal-backdrop hidden" id="hostingRequestModal">
+      <div class="modal modal-sm">
+        <div class="modal-header">
+          <h3>收到手机托管请求</h3>
+        </div>
+        <div class="modal-body">
+          <p id="hostingReqText" class="modal-lead"></p>
+          <p class="muted">同意后，手机端悬浮窗会自动收起为边缘悬浮球，并将手机原画实时投放到电脑桌面，启用触控、画笔与快捷框选工具。</p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-text" id="btnRejectHosting">拒绝</button>
+          <button class="btn-filled" id="btnApproveHosting">同意托管</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: LAN Pairing & Device Manager (Network info lives cleanly HERE, not duplicated in topbar!) -->
+    <div class="modal-backdrop hidden" id="pairModal">
+      <div class="modal">
+        <div class="modal-header">
+          <h3>设备连接与局域网配对</h3>
+          <button class="icon-btn icon-btn-sm" data-close-modal="pairModal">
+            <svg class="ico-sm" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="section-title">已配对设备</div>
+          <div class="device-list" id="deviceList"></div>
+
+          <div class="pair-info-grid">
+            <div class="info-tile">
+              <div class="info-label">电脑端名称</div>
+              <div class="info-val" id="pairServerName">-</div>
+            </div>
+            <div class="info-tile">
+              <div class="info-label">局域网地址</div>
+              <div class="info-val mono" id="pairLanUrls">-</div>
+            </div>
+            <div class="info-tile">
+              <div class="info-label">UDP 自动发现端口</div>
+              <div class="info-val mono" id="pairUdpPort">18921</div>
+            </div>
+            <div class="info-tile">
+              <div class="info-label">配对码（开启验证时使用）</div>
+              <div class="info-val mono pin-row">
+                <span id="pairPinCode">------</span>
+                <button class="btn-text btn-xs" id="btnRotatePin">刷新</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="toggle-list">
+            <label class="toggle-item">
+              <div>
+                <strong>局域网自动配对（推荐）</strong>
+                <div class="muted">同一 Wi-Fi 下手机运行脚本后自动发现并连接</div>
+              </div>
+              <span class="m3-switch">
+                <input type="checkbox" id="chkAutoPair" />
+                <span class="m3-switch-track"></span>
+              </span>
+            </label>
+            <label class="toggle-item">
+              <div>
+                <strong>启用 6 位配对码保护</strong>
+                <div class="muted">公共网络可开启，新设备需配对码才可接入</div>
+              </div>
+              <span class="m3-switch">
+                <input type="checkbox" id="chkRequirePin" />
+                <span class="m3-switch-track"></span>
+              </span>
+            </label>
+          </div>
+
+          <div class="cmd-hint-box">
+            <div class="info-label">手机端启动命令（Android Root）</div>
+            <div class="cmd-line">
+              <code id="phoneStartCmd">su -c "sh /sdcard/QuickAgent.sh start"</code>
+              <button class="btn-tonal btn-xs" id="btnCopyStartCmd">复制</button>
+            </div>
+            <div class="cmd-line">
+              <code id="phoneManualPairCmd">su -c "sh /sdcard/QuickAgent.sh pair 192.168.x.x:18920"</code>
+              <button class="btn-tonal btn-xs" id="btnCopyPairCmd">复制</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: AI Provider & Bidirectional Config Sync -->
+    <div class="modal-backdrop hidden" id="settingsModal">
+      <div class="modal modal-lg">
+        <div class="modal-header">
+          <h3>接口设置与双向同步</h3>
+          <button class="icon-btn icon-btn-sm" data-close-modal="settingsModal">
+            <svg class="ico-sm" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="sync-banner">
+            <div class="sync-banner-info">
+              <strong>手机 ↔ 电脑配置双向同步</strong>
+              <div class="muted">一键同步供应商、API Key 与已选模型列表</div>
+            </div>
+            <div class="sync-banner-actions">
+              <button class="btn-tonal btn-sm" id="btnSyncPull">从手机拉取</button>
+              <button class="btn-tonal btn-sm" id="btnSyncPush">推送到手机</button>
+              <button class="btn-filled btn-sm" id="btnSyncBi">双向合并同步</button>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <label class="field">
+              <span>电脑端显示名称</span>
+              <input type="text" id="setServerName" class="m3-input" />
+            </label>
+            <label class="field">
+              <span>默认分析模式</span>
+              <select id="setDefaultMode" class="m3-select">
+                <option value="solve">快速解题（答案 + 清晰步骤）</option>
+                <option value="fast_solve">极速给答案（最低延迟）</option>
+                <option value="deep_solve">深度解析（精讲 + 易错点）</option>
+                <option value="translate">精准翻译</option>
+                <option value="upload_only">仅上传存档</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="toggle-list compact">
+            <label class="toggle-item">
+              <div>
+                <strong>保存设置时自动同步到手机端</strong>
+                <div class="muted">修改供应商或切换模型后自动写回已连接手机</div>
+              </div>
+              <span class="m3-switch">
+                <input type="checkbox" id="chkAutoSyncConfig" />
+                <span class="m3-switch-track"></span>
+              </span>
+            </label>
+            <label class="toggle-item">
+              <div>
+                <strong>电脑端上传 / 粘贴图片后自动开始解题</strong>
+                <div class="muted">关闭后粘贴图片仅保存记录，手动点击解题触发</div>
+              </div>
+              <span class="m3-switch">
+                <input type="checkbox" id="chkAutoSolveUploads" />
+                <span class="m3-switch-track"></span>
+              </span>
+            </label>
+            <label class="toggle-item">
+              <div>
+                <strong>同步手机直连外部接口的历史记录</strong>
+                <div class="muted">手机使用其他外部 API 时也自动归档到电脑端</div>
+              </div>
+              <span class="m3-switch">
+                <input type="checkbox" id="chkMirrorDirect" />
+                <span class="m3-switch-track"></span>
+              </span>
+            </label>
+          </div>
+
+          <div class="providers-head">
+            <div class="section-title">模型供应商管理</div>
+            <div class="preset-btns">
+              <button class="m3-chip" data-preset="openai">+ OpenAI</button>
+              <button class="m3-chip" data-preset="gemini">+ Gemini</button>
+              <button class="m3-chip" data-preset="deepseek">+ DeepSeek</button>
+              <button class="m3-chip" data-preset="qwen">+ 通义千问</button>
+              <button class="m3-chip" data-preset="openrouter">+ OpenRouter</button>
+              <button class="btn-filled btn-xs" id="btnAddProvider">+ 自定义</button>
+            </div>
+          </div>
+
+          <div class="provider-tabs" id="providerTabs"></div>
+
+          <div class="provider-editor" id="providerEditor">
+            <div class="form-grid">
+              <label class="field">
+                <span>供应商名称</span>
+                <input type="text" id="provName" class="m3-input" placeholder="例如：OpenAI / Gemini / 中转站" />
+              </label>
+              <label class="field">
+                <span>Base URL（含 /v1）</span>
+                <input type="url" id="provBaseUrl" class="m3-input mono" placeholder="https://api.openai.com/v1" />
+              </label>
+              <label class="field field-full">
+                <span>API Key</span>
+                <input type="password" id="provApiKey" class="m3-input mono" placeholder="sk-..." />
+              </label>
+              <label class="field">
+                <span>当前选定视觉模型 ID</span>
+                <div class="model-input-row">
+                  <input type="text" id="provModel" class="m3-input mono" placeholder="gpt-4o / gemini-2.5-flash" />
+                  <button class="btn-tonal btn-sm" id="btnFetchModels">拉取模型</button>
+                </div>
+              </label>
+              <label class="field">
+                <span>筛选模型</span>
+                <input type="search" id="provModelFilter" class="m3-input input-sm" placeholder="输入关键词过滤…" />
+              </label>
+            </div>
+            <div class="model-pill-grid" id="provModelPills"></div>
+            <div class="provider-footer">
+              <label class="check-inline">
+                <input type="checkbox" id="provStreamUsage" />
+                <span>请求流式 Token 用量</span>
+              </label>
+              <button class="btn-danger-tonal btn-xs" id="btnDeleteProvider">删除此供应商</button>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-text" data-close-modal="settingsModal">取消</button>
+          <button class="btn-filled" id="btnSaveSettings">保存设置</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Image Lightbox -->
+    <div class="lightbox hidden" id="lightbox">
+      <img id="lightboxImg" alt="原图" />
+    </div>
+
+    <!-- Material 3 Snackbar Toast Stack -->
+    <div class="toast-stack" id="toastStack"></div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
